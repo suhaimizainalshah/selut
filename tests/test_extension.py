@@ -1,0 +1,208 @@
+"""End-to-end tests: Selut is loaded as a real extension in Chromium, and each test page is checked through the real popup.
+
+For testing only, a temporary copy of the extension adds (1) permission to check the local test pages without a click on the icon, and
+(2) a tiny background script, so the test can find the extension's ID. The extension that ships has neither.
+Tracking services are never contacted: their addresses are answered locally by the test.
+
+Run:  pip install pytest playwright && playwright install chromium && pytest -q tests
+"""
+import functools
+import http.server
+import json
+import shutil
+import threading
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+@pytest.fixture(scope="module")
+def server():
+    handler = functools.partial(type("Q", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=str(FIXTURES))
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}"
+    srv.shutdown()
+
+
+@pytest.fixture(scope="module")
+def browser(tmp_path_factory):
+    ext = tmp_path_factory.mktemp("ext") / "selut"
+    shutil.copytree(ROOT, ext, ignore=shutil.ignore_patterns("tests", "store-assets", "*.md", ".git*", "node_modules", "LICENSE"))
+    m = json.loads((ext / "manifest.json").read_text())
+    m["host_permissions"] = ["http://127.0.0.1/*"]                       # testing only
+    m["background"] = {"service_worker": "test-background.js"}            # testing only
+    (ext / "manifest.json").write_text(json.dumps(m))
+    (ext / "test-background.js").write_text("// testing only\n")
+    for axe in (Path("/tmp/axe.js"), ROOT / "node_modules" / "axe-core" / "axe.min.js"):
+        if axe.exists():
+            shutil.copy(axe, ext / "axe.js")                              # testing only: the accessibility checker
+            break
+    with sync_playwright() as pw:
+        ctx = pw.chromium.launch_persistent_context(str(tmp_path_factory.mktemp("profile")), headless=False,
+                                                    args=["--headless=new", f"--disable-extensions-except={ext}", f"--load-extension={ext}"])
+        # tracking services are answered locally: nothing leaves the test machine
+        ctx.route("**/*", lambda r: r.fulfill(status=200, body="", content_type="application/javascript")
+                  if "127.0.0.1" not in r.request.url and not r.request.url.startswith("chrome-extension") else r.continue_())
+        sw = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker")
+        ext_id = sw.url.split("/")[2]
+        yield ctx, sw, ext_id
+        ctx.close()
+
+
+def check(browser, url, scheme="light", fresh=True):
+    ctx, sw, ext_id = browser
+    if fresh:
+        ctx.clear_cookies()       # every test page shares one address, so start each check as a fresh visitor, with no cookies
+    page = ctx.new_page()
+    page.goto(url)
+    page.wait_for_timeout(300)
+    # the newest tab with this address: an earlier tab may have the same address
+    tab = sw.evaluate("u => chrome.tabs.query({}).then(t => Math.max(...t.filter(x => x.url === u).map(x => x.id)))", page.url)
+    popup = ctx.new_page()
+    popup.emulate_media(color_scheme=scheme)
+    popup.goto(f"chrome-extension://{ext_id}/popup.html?tab={tab}")
+    popup.wait_for_selector(".level")
+    out = {"level": popup.inner_text(".level"), "score": int(popup.inner_text(".num")),
+           "checks": [c.inner_text().split("\n")[1] for c in popup.query_selector_all(".check")]}
+    return page, popup, out
+
+
+def test_a_fair_banner_is_clear_water(server, browser):
+    page, popup, r = check(browser, server + "/fair.html")
+    assert r["level"] == "Clear water" and r["score"] == 100
+    assert "You can refuse on the first screen" in r["checks"] and "Nothing tracked you before you chose" in r["checks"]
+    page.close(); popup.close()
+
+
+def test_a_sludgy_banner_with_early_tracking_is_deep_sludge(server, browser):
+    page, popup, r = check(browser, server + "/sludgy.html")
+    assert r["level"] == "Deep sludge"
+    assert "Refusing is hidden behind settings" in r["checks"]
+    assert any("running before you chose" in c for c in r["checks"])
+    detail = popup.inner_text(".checks")
+    for name in ("Google Tag Manager", "Meta (Facebook) Pixel", "Hotjar (session recording)", "Google Analytics (cookie)"):
+        assert name in detail
+    page.close(); popup.close()
+
+
+def test_french_and_malay_banners_are_read(server, browser):
+    page, popup, r = check(browser, server + "/french.html")
+    assert "You can refuse on the first screen" in r["checks"] and "Accept stands out more than refuse" in r["checks"]
+    page.close(); popup.close()
+    page, popup, r = check(browser, server + "/malay.html")
+    assert r["level"] == "Clear water" and "Accept and refuse look equally important" in r["checks"]
+    page.close(); popup.close()
+
+
+def test_tracking_with_no_banner_is_flagged(server, browser):
+    page, popup, r = check(browser, server + "/none.html")
+    assert "No consent banner, but tracking is running" in r["checks"] and r["level"] == "Muddy"     # analytics only: muddy, not deep sludge
+    page.close(); popup.close()
+
+
+def test_counting_clicks_to_refuse_and_accept(server, browser):
+    ctx, sw, ext_id = browser
+    page, popup, _ = check(browser, server + "/sludgy.html")
+    popup.click("[data-mode=refuse]")
+    page.wait_for_timeout(300)
+    page.click("#manage"); page.click("#rej2")                          # two clicks to refuse
+    page.wait_for_timeout(1500)
+    page.reload(); page.wait_for_timeout(300)
+    page2, popup2, _ = check(browser, page.url, fresh=False)
+    popup2.click("[data-mode=accept]")
+    page2.wait_for_timeout(300)
+    page2.click("#acc")                                                 # one click to accept
+    page2.wait_for_timeout(1500)
+    page3, popup3, r = check(browser, page2.url, fresh=False)
+    assert "Refusing took 2 clicks, accepting took 1" in r["checks"]
+    assert "2 clicks" in popup3.inner_text(".bars") and "1 click" in popup3.inner_text(".bars")
+    for p in (page, popup, page2, popup2, page3, popup3):
+        if not p.is_closed():
+            p.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_popup_is_accessible(server, browser, scheme):
+    axe = next((p for p in (Path("/tmp/axe.js"), ROOT / "node_modules" / "axe-core" / "axe.min.js") if p.exists()), Path("/none"))
+    if not axe.exists():
+        pytest.skip("axe-core not available")
+    page, popup, _ = check(browser, server + "/sludgy.html", scheme)
+    popup.add_script_tag(url=f"chrome-extension://{browser[2]}/axe.js")   # extension pages only run scripts from the extension itself
+    v = popup.evaluate("axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa']}}).then(r=>r.violations.map(v=>v.id+': '+v.nodes.slice(0,2).map(n=>n.target.join(' ')).join(' | ')))")
+    popup.screenshot(path=f"/tmp/selut-popup-{scheme}.png", full_page=True)
+    assert v == []
+    page.close(); popup.close()
+
+
+def rules(popup):
+    return popup.inner_text(".rules-items")
+
+
+def choose(popup, code):
+    popup.select_option("#region", code)
+    popup.wait_for_timeout(150)
+
+
+def test_a_tag_manager_alone_is_not_counted_as_tracking(server, browser):
+    page, popup, r = check(browser, server + "/gtm.html")
+    assert "Nothing tracked you before you chose" in r["checks"] and r["level"] == "Clear water"
+    assert "tag manager" in popup.inner_text(".checks")
+    page.close(); popup.close()
+
+
+def test_the_same_analytics_reads_differently_in_the_eu_and_the_uk(server, browser):
+    page, popup, _ = check(browser, server + "/none.html")
+    choose(popup, "EU")
+    assert "generally need consent first" in rules(popup) and "No consent banner was found" in rules(popup)
+    choose(popup, "UK")
+    assert "may be exempt" in rules(popup) and "No consent banner was found" not in rules(popup)
+    choose(popup, "SG")
+    assert "No privacy notice link was found" in rules(popup) and "consent first" not in rules(popup)
+    page.close(); popup.close()
+
+
+def test_california_looks_for_do_not_sell(server, browser):
+    page, popup, _ = check(browser, server + "/sludgy.html")
+    choose(popup, "US_CA")
+    assert "no “Do Not Sell or Share” link was found" in rules(popup)
+    page.close(); popup.close()
+    page, popup, _ = check(browser, server + "/california.html")
+    choose(popup, "US_CA")
+    assert "A “Do Not Sell or Share” choice was found" in rules(popup) and "A privacy notice link was found" in rules(popup)
+    page.close(); popup.close()
+
+
+def test_the_region_choice_is_remembered_and_labelled(server, browser):
+    ctx, sw, ext_id = browser
+    sw.evaluate("chrome.storage.local.remove('region')")
+    page, popup, _ = check(browser, server + "/fair.html")
+    assert "Suggested from your computer’s time zone" in popup.inner_text(".rules-why")
+    choose(popup, "CH")
+    assert "Your choice" in popup.inner_text(".rules-why")
+    assert sw.evaluate("chrome.storage.local.get('region').then(r => r.region)") == "CH"
+    page2, popup2, _ = check(browser, server + "/fair.html")
+    assert popup2.input_value("#region") == "CH"
+    for p in (page, popup, page2, popup2):
+        p.close()
+    sw.evaluate("chrome.storage.local.remove('region')")
+
+
+@pytest.mark.parametrize("tz,code", [("Europe/London", "UK"), ("Europe/Paris", "EU"), ("Europe/Zurich", "CH"), ("America/Los_Angeles", "US_CA"),
+                                     ("America/New_York", "US"), ("Asia/Singapore", "SG"), ("Asia/Kuala_Lumpur", "MY"), ("Asia/Jakarta", "ID"), ("Asia/Tokyo", "OTHER")])
+def test_the_time_zone_suggestion(tz, code):
+    import subprocess
+    js = (ROOT / "rules.js").read_text()
+    out = subprocess.run(["node", "-e", js + f"\nprocess.stdout.write(selutGuessRegion('{tz}'))"], capture_output=True, text=True)
+    assert out.stdout == code
+
+
+def test_elsewhere_invites_a_choice_instead_of_saying_all_is_well(server, browser):
+    page, popup, _ = check(browser, server + "/sludgy.html")
+    choose(popup, "OTHER")
+    assert "Choose a region above" in rules(popup) and "Nothing here stands out" not in rules(popup)
+    page.close(); popup.close()

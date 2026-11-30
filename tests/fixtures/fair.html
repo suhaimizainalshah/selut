@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Fair site</title></head><body><h1>A fair site</h1><footer><a href="/privacy">Privacy notice</a></footer>
+<div id="onetrust-banner-sdk" style="position:fixed;bottom:0;left:0;right:0;padding:20px;background:#fff;border-top:1px solid #ccc">
+ <p>We use cookies to understand how our site is used.</p>
+ <button id="acc" style="background:#0a5;color:#fff;padding:10px 20px;border:0">Accept all</button>
+ <button id="rej" style="background:#0a5;color:#fff;padding:10px 20px;border:0">Reject all</button>
+</div>
+<script>document.querySelectorAll('#onetrust-banner-sdk button').forEach(b=>b.onclick=()=>document.getElementById('onetrust-banner-sdk').remove());</script>
+</body></html>

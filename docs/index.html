@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selut: privacy sludge checker</title>
+<meta name="description" content="How easy is it to say no to tracking? A browser extension that checks consent banners, early tracking and the clicks it takes to refuse, on your device only.">
+<meta property="og:image" content="https://aibenar.dev/Selut/marquee-1400x560.png"><link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+:root{--paper:#fbf8f3;--card:#fff;--ink:#2b2118;--muted:#6a5b4e;--line:#e8dfd3;--accent:#1f6d63;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--paper:#1c1612;--card:#251d17;--ink:#f3ebe1;--muted:#bfae9c;--line:#3b3027;--accent:#8fe0d4}}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+main{max-width:58rem;margin:0 auto;padding:2rem 1.2rem 3rem}a{color:var(--accent)}
+.top{display:flex;gap:.8rem;align-items:center}.top strong{font-size:1.4rem}
+h1{font-size:clamp(2rem,5vw,2.8rem);line-height:1.1;margin:1.2rem 0 .6rem}.lede{font-size:1.15rem;color:var(--muted);max-width:40rem}
+.shots{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));margin:1.6rem 0}
+.shots img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.btn{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:.7rem 1.2rem;margin:.4rem .4rem 0 0}
+@media (prefers-color-scheme:dark){.btn{color:#10211f}}
+.muted{color:var(--muted);font-size:.9rem}
+</style></head><body><main>
+<div class="top"><img src="logo.svg" width="48" height="48" alt=""><strong>Selut</strong></div>
+<h1>How easy is it to say no to tracking?</h1>
+<p class="lede">Selut checks any website's consent banner, what tracked you before you chose, and how many clicks it takes to refuse, then
+compares the page with the rules in your region. It runs on your device, and sends nothing anywhere.</p>
+<a class="btn" href="https://github.com/suhaimizainalshah/Selut">Get it on GitHub</a>
+<a class="btn" href="privacy.html" style="background:transparent;color:var(--accent);border:2px solid var(--line)">Privacy policy</a>
+<div class="shots">
+<img src="screenshot-1-deep-sludge.png" alt="Selut showing Deep sludge on an invented shop: refusing hidden behind settings, and three trackers before any choice">
+<img src="screenshot-2-rules.png" alt="Selut's rules panel for visitors in the United Kingdom">
+<img src="screenshot-3-count-the-clicks.png" alt="Selut's click counter: refusing took 3 clicks, accepting took 1">
+<img src="screenshot-4-clear-water.png" alt="Selut showing Clear water on a fair site">
+</div>
+<p class="muted">Selut applies Richard Thaler's idea of <em>sludge</em> and Cass Sunstein's <em>sludge audits</em>, and the Behavioural Insights
+Team's EAST framework. Made by <a href="https://aibenar.dev/">AI Benar Advisory</a>. MIT licence.</p>
+</main></body></html>

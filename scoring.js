@@ -1,0 +1,97 @@
+/* Turns what the analyser found into a sludge level and four checks, each with a plain explanation and the behavioural idea behind it.
+   The weights are deliberately simple and published (README.md), so anyone can see how a level is reached.
+
+   Points: refusing on the first screen 35, equal prominence 20, nothing tracking before you chose 35, refusing takes no more clicks
+   than accepting 10. Checks that could not be measured are left out, and the score is scaled to what was measured. */
+
+var SELUT_LEVELS = [
+  [80, 'clear', 'Clear water', 'Refusing is as easy as accepting, and nothing tracked you before you chose.'],
+  [60, 'cloudy', 'A little muddy', 'Mostly fair, with a little friction or early tracking.'],
+  [35, 'muddy', 'Muddy', 'Choosing privacy takes extra effort here, or tracking starts before you choose.'],
+  [0, 'sludge', 'Deep sludge', 'Accepting is easy, refusing is hard, and tracking may start before you choose.']
+];
+
+/* Sorts what was found into the three tiers. Returns names: { ads: [...], analytics: [...], tags: [...] }. */
+var SELUT_AD_COOKIE_MAKERS = /Meta|TikTok|LinkedIn|Pinterest|Snapchat|Google Ads|Microsoft Advertising|Hotjar|Clarity/;
+function selutTiers(a) {
+  var t = { ads: [], analytics: [], tags: [] };
+  (a.trackers || []).forEach(function (x) {
+    var list = x.kind === 'tag manager' ? t.tags : (x.kind === 'advertising' || x.kind === 'session recording') ? t.ads : t.analytics;
+    if (list.indexOf(x.name) === -1) list.push(x.name);
+  });
+  (a.trackingCookies || []).forEach(function (c) {
+    var already = t.ads.concat(t.analytics).some(function (n) { return n.indexOf(c.by) === 0; });
+    if (!already) (SELUT_AD_COOKIE_MAKERS.test(c.by) ? t.ads : t.analytics).push(c.by + ' (cookie)');
+  });
+  return t;
+}
+
+function selutScore(a, clicks) {
+  var checks = [], earned = 0, possible = 0;
+  function add(id, status, title, detail, why, points, max) {
+    checks.push({ id: id, status: status, title: title, detail: detail, why: why });
+    if (max) { earned += points; possible += max; }
+  }
+  var b = a.banner, trackers = a.trackers || [], cookieTrackers = a.trackingCookies || [];
+  /* Three tiers (README.md): advertising and session recording; analytics; tag managers, which load other tools but do not track by
+     themselves. A tag manager alone is not counted as tracking. Tracking cookies count as analytics unless their maker is an advertiser. */
+  var tiers = selutTiers(a);
+  var serious = trackers.filter(function (t) { return t.kind !== 'tag manager'; });
+
+  // 1. a banner, and a way to refuse on its first screen
+  if (!b.found) {
+    var tracking = tiers.ads.length || tiers.analytics.length;
+    add('refuse', tiers.ads.length ? 'sludge' : tracking ? 'muddy' : 'clear', tracking ? 'No consent banner, but tracking is running' : 'No consent banner, and none needed',
+        tracking ? 'Tracking loaded, but there was no visible way to say yes or no.' : 'No well-known tracking was found, so there was nothing to ask about.',
+        'A choice you are never offered is the strongest default of all: the site decides for you.', tiers.ads.length ? 0 : tracking ? 15 : 35, 35);
+  } else if (b.rejectOnFirstScreen) {
+    add('refuse', 'clear', 'You can refuse on the first screen', 'There is a “' + b.reject.label + '” button next to “' + (b.accept ? b.accept.label : 'accept') + '”.',
+        'Making the private choice one click away removes sludge: the friction that makes a good choice harder.', 35, 35);
+  } else if (b.settingsOnly) {
+    add('refuse', 'muddy', 'Refusing is hidden behind settings', 'The first screen offers “' + (b.accept ? b.accept.label : 'accept') + '” but only settings for anything else.',
+        'Extra steps to refuse are classic sludge: each one makes people likelier to give up and accept.', 10, 35);
+  } else {
+    add('refuse', 'sludge', 'No way to refuse on the first screen', 'The banner offers no button to refuse or choose.',
+        'When only “yes” is offered, accepting becomes the path of least resistance, whatever people would prefer.', 0, 35);
+  }
+
+  // 2. equal prominence
+  if (b.found && b.accept && b.reject) {
+    add('prominence', b.equalProminence ? 'clear' : 'muddy', b.equalProminence ? 'Accept and refuse look equally important' : 'Accept stands out more than refuse',
+        b.equalProminence ? 'Both buttons are a similar size and style.' : 'The accept button is bigger or more colourful than the refuse button.',
+        'Making one option more eye-catching steers choices through salience: people pick what they notice first.', b.equalProminence ? 20 : 6, 20);
+  } else if (b.found && b.accept) {
+    add('prominence', 'sludge', 'Only accepting is offered prominently', 'There is no refuse button to compare with.',
+        'Salience: the only bright button on the screen is the one most people will press.', 0, 20);
+  }
+
+  // 3. what tracked you before you chose, by tier
+  var names = tiers.ads.concat(tiers.analytics);
+  var beforeNote = a.answeredBefore ? ' You may have answered this site before, so this may reflect your earlier choice.' : '';
+  var tagNote = tiers.tags.length ? ' A tag manager (' + tiers.tags.join(', ') + ') also loaded: on its own it does not track, but it can load tools that do.' : '';
+  if (!names.length) {
+    add('before', 'clear', 'Nothing tracked you before you chose', 'No well-known tracking services or cookies were found.' + tagNote + beforeNote,
+        'Waiting for a real choice respects people’s decisions instead of presuming them.', 35, 35);
+  } else {
+    var detail = (tiers.ads.length ? 'Advertising or session recording: ' + tiers.ads.join(', ') + '. ' : '') +
+                 (tiers.analytics.length ? 'Analytics: ' + tiers.analytics.join(', ') + '.' : '');
+    add('before', tiers.ads.length ? 'sludge' : 'muddy', names.length + (names.length === 1 ? ' tracker' : ' trackers') + ' running before you chose',
+        detail.trim() + tagNote + beforeNote,
+        'Tracking that starts before you answer treats silence as a “yes”: a default you never agreed to.', tiers.ads.length ? 0 : 15, 35);
+  }
+
+  // 4. clicks to refuse against clicks to accept (only once both have been counted)
+  if (clicks && clicks.refuse && clicks.accept) {
+    var r = clicks.refuse.clicks, c = clicks.accept.clicks;
+    add('clicks', r <= c ? 'clear' : r <= c + 1 ? 'cloudy' : 'sludge', 'Refusing took ' + r + (r === 1 ? ' click' : ' clicks') + ', accepting took ' + c,
+        'Refusing: ' + r + (r === 1 ? ' click' : ' clicks') + ' in ' + clicks.refuse.seconds + ' s. Accepting: ' + c + (c === 1 ? ' click' : ' clicks') + ' in ' + clicks.accept.seconds + ' s.',
+        'Each extra click is a small cost, and small costs change behaviour: this is what a sludge audit measures.', r <= c ? 10 : r <= c + 1 ? 5 : 0, 10);
+  } else {
+    add('clicks', 'unknown', 'Clicks not counted yet', 'Count the clicks to refuse and to accept, below, to compare them.',
+        'Measuring effort makes sludge visible: you can only fix what you can see.', 0, 0);
+  }
+
+  var score = possible ? Math.round(100 * earned / possible) : 0;
+  var level = SELUT_LEVELS.filter(function (l) { return score >= l[0]; })[0];
+  return { score: score, level: level[1], levelName: level[2], summary: level[3], checks: checks };
+}

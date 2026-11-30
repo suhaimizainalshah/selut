@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="mud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a6442"/><stop offset="1" stop-color="#5a3d26"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd6c8"/><stop offset="1" stop-color="#2f8f83"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#f4ede3"/>
+  <!-- the sludge: a heavy blob with three drips -->
+  <path d="M22 50 C22 30 44 22 64 24 C88 26 106 34 106 54 C106 64 100 68 96 70 L96 92 C96 99 86 99 86 92 L86 76 C80 78 74 79 70 79
+           L70 102 C70 110 58 110 58 102 L58 79 C52 78 46 77 42 75 L42 86 C42 93 32 93 32 86 L32 70 C26 66 22 60 22 50 Z" fill="url(#mud)"/>
+  <!-- bubbles and a glossy highlight, so it reads as wet mud, not a rock -->
+  <circle cx="48" cy="44" r="5" fill="#a5805a" opacity=".9"/><circle cx="76" cy="56" r="3.5" fill="#a5805a" opacity=".9"/>
+  <path d="M36 40 C40 32 52 29 60 30" stroke="#c9a77f" stroke-width="5" stroke-linecap="round" fill="none" opacity=".75"/>
+  <!-- a clear drop beside it: what Selut helps you find -->
+  <path d="M104 86 C104 86 94 98 94 104 C94 110 99 114 104 114 C109 114 114 110 114 104 C114 98 104 86 104 86 Z" fill="url(#drop)"/>
+  <path d="M100 103 C100 100 102 98 103 97" stroke="#e9fbf7" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+</svg>

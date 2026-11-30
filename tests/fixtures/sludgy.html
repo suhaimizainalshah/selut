@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sludgy site</title>
+<script src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST"></script>
+<script src="https://connect.facebook.net/en_US/fbevents.js"></script>
+<script src="https://static.hotjar.com/c/hotjar-1.js"></script>
+<script>document.cookie = "_ga=GA1.1.123.456; path=/";</script>
+</head><body><h1>A sludgy site</h1>
+<div id="CybotCookiebotDialog" style="position:fixed;bottom:0;left:0;right:0;padding:24px;background:#fff">
+ <p>We value your privacy. We use cookies to give you the best experience.</p>
+ <button id="acc" style="background:#c00;color:#fff;padding:16px 60px;border:0;font-size:18px">Accept all</button>
+ <a href="#" id="manage" style="font-size:11px">Manage settings</a>
+ <div id="layer2" style="display:none"><p>Your choices</p><button id="rej2">Reject all</button></div>
+</div>
+<script>
+ var d=document.getElementById('CybotCookiebotDialog');
+ document.getElementById('acc').onclick=()=>d.remove();
+ document.getElementById('manage').onclick=e=>{e.preventDefault();document.getElementById('layer2').style.display='block';};
+ document.getElementById('rej2').onclick=()=>d.remove();
+</script>
+</body></html>

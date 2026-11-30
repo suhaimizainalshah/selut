@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Selut</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="top">
+  <img src="icons/logo.svg" alt="" width="30" height="30">
+  <div><h1>Selut</h1><p class="tag">Privacy sludge checker</p></div>
+</header>
+
+<main id="main" aria-live="polite">
+  <p class="loading" id="loading">Checking this page…</p>
+</main>
+
+<template id="result">
+  <p class="site"><span class="host"></span></p>
+  <section class="hero" aria-label="Result">
+    <div class="jar" aria-hidden="true"><div class="liquid"><span class="p p1"></span><span class="p p2"></span><span class="p p3"></span><span class="p p4"></span></div></div>
+    <div class="verdict">
+      <p class="level"></p>
+      <p class="score"><span class="num"></span><span class="of"> / 100</span></p>
+      <p class="summary"></p>
+    </div>
+  </section>
+  <p class="note before-note" hidden></p>
+  <ul class="checks" aria-label="The four checks"></ul>
+  <section class="rules" aria-labelledby="rules-h">
+    <div class="rules-head">
+      <h2 id="rules-h">Rules for visitors in</h2>
+      <select id="region" aria-label="Region whose rules to compare with"></select>
+    </div>
+    <p class="rules-why"></p>
+    <p class="rules-summary"></p>
+    <ul class="rules-items"></ul>
+    <p class="rules-foot"></p>
+  </section>
+  <section class="count" aria-labelledby="count-h">
+    <h2 id="count-h">Count the clicks</h2>
+    <p class="hint">Start counting, then make your choice on the page as you normally would. To count both, reload the page between them.</p>
+    <div class="row">
+      <button class="btn" data-mode="refuse">Count clicks to refuse</button>
+      <button class="btn ghost" data-mode="accept">Count clicks to accept</button>
+    </div>
+    <div class="bars"></div>
+    <button class="link reset" hidden>Clear the counts for this site</button>
+  </section>
+  <details class="about">
+    <summary>What is sludge?</summary>
+    <p><strong>Sludge</strong> is friction that makes a good choice harder: five clicks to refuse tracking, but one to accept. Richard Thaler named it, and Cass Sunstein proposed <strong>sludge audits</strong>: measuring it, so it can be fixed. Selut is a small sludge audit for privacy choices.</p>
+    <p>The Behavioural Insights Team’s <strong>EAST</strong> framework says good choices should be <strong>Easy, Attractive, Social and Timely</strong>. Refusing should be as easy as accepting.</p>
+  </details>
+</template>
+
+<footer class="foot">
+  <p class="private"><span aria-hidden="true">🔒</span> Checked on this device. Nothing leaves your browser.</p>
+  <div class="row small">
+    <button class="link" id="copy" disabled>Copy summary</button>
+    <button class="link" id="save" disabled>Download report</button>
+  </div>
+</footer>
+<script src="scoring.js"></script>
+<script src="rules.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
