@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Selut: privacy sludge checker",
   "short_name": "Selut",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "How easy is it to refuse tracking? Selut checks consent banners, early tracking and the clicks to say no, on your device only.",
   "minimum_chrome_version": "111",
   "action": {

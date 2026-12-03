@@ -45,7 +45,7 @@ PRIVATE BY DESIGN
 • It reads a page only when you click its icon.
 • It reads the names of cookies, never their values.
 • Click counts are kept on your device, and you can clear them at any time.
-• Results leave your computer only if you choose “Copy summary” or “Download report”.
+• Results leave your computer only if you choose “Copy summary”, “Download JSON” or “Download PDF”.
 
 LANGUAGES
 Banner wording is recognised in English, Malay, Indonesian and French, and sixteen common consent providers are recognised by name.

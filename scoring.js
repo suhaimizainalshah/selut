@@ -41,9 +41,17 @@ function selutScore(a, clicks) {
   // 1. a banner, and a way to refuse on its first screen
   if (!b.found) {
     var tracking = tiers.ads.length || tiers.analytics.length;
-    add('refuse', tiers.ads.length ? 'sludge' : tracking ? 'muddy' : 'clear', tracking ? 'No consent banner, but tracking is running' : 'No consent banner, and none needed',
-        tracking ? 'Tracking loaded, but there was no visible way to say yes or no.' : 'No well-known tracking was found, so there was nothing to ask about.',
-        'A choice you are never offered is the strongest default of all: the site decides for you.', tiers.ads.length ? 0 : tracking ? 15 : 35, 35);
+    /* On a return visit the banner may be absent because you already answered it: say so, instead of implying the site never offers a choice. */
+    var answered = a.answeredBefore;
+    var refuseWhy = (answered && tracking)
+      ? 'You were offered the choice on an earlier visit, so this is about what the site does once you have answered, not about whether it asks.'
+      : 'A choice you are never offered is the strongest default of all: the site decides for you.';
+    add('refuse', tiers.ads.length ? 'sludge' : tracking ? 'muddy' : 'clear',
+        tracking ? (answered ? 'No consent banner on this visit, but tracking is running' : 'No consent banner, but tracking is running') : 'No consent banner, and none needed',
+        tracking ? (answered ? 'Tracking is running, and no banner is shown on this visit. You may have answered this site’s banner before, so this may reflect your earlier choice.'
+                            : 'Tracking loaded, but there was no visible way to say yes or no.')
+                 : 'No well-known tracking was found, so there was nothing to ask about.',
+        refuseWhy, tiers.ads.length ? 0 : tracking ? 15 : 35, 35);
   } else if (b.rejectOnFirstScreen) {
     add('refuse', 'clear', 'You can refuse on the first screen', 'There is a “' + b.reject.label + '” button next to “' + (b.accept ? b.accept.label : 'accept') + '”.',
         'Making the private choice one click away removes sludge: the friction that makes a good choice harder.', 35, 35);
@@ -75,7 +83,9 @@ function selutScore(a, clicks) {
   } else {
     var detail = (tiers.ads.length ? 'Advertising or session recording: ' + tiers.ads.join(', ') + '. ' : '') +
                  (tiers.analytics.length ? 'Analytics: ' + tiers.analytics.join(', ') + '.' : '');
-    add('before', tiers.ads.length ? 'sludge' : 'muddy', names.length + (names.length === 1 ? ' tracker' : ' trackers') + ' running before you chose',
+    /* On a return visit, tracking runs under your earlier choice, not "before you chose": say so. The score is unchanged. */
+    var beforeTitle = names.length + (names.length === 1 ? ' tracker' : ' trackers') + (a.answeredBefore ? ' running on this visit' : ' running before you chose');
+    add('before', tiers.ads.length ? 'sludge' : 'muddy', beforeTitle,
         detail.trim() + tagNote + beforeNote,
         'Tracking that starts before you answer treats silence as a “yes”: a default you never agreed to.', tiers.ads.length ? 0 : 15, 35);
   }
@@ -93,5 +103,7 @@ function selutScore(a, clicks) {
 
   var score = possible ? Math.round(100 * earned / possible) : 0;
   var level = SELUT_LEVELS.filter(function (l) { return score >= l[0]; })[0];
-  return { score: score, level: level[1], levelName: level[2], summary: level[3], checks: checks };
+  /* The visit this check was made in: 'first' (no earlier answer found) or 'return' (you may have answered before).
+     The score does not change between them, but what the result means does, so it is labelled everywhere the result is shown. */
+  return { score: score, level: level[1], levelName: level[2], summary: level[3], checks: checks, visit: a.answeredBefore ? 'return' : 'first' };
 }
