@@ -43,6 +43,19 @@ taking no more clicks than accepting **10**. Analytics alone earns part of the p
 was measured. **80 or more:** Clear water. **60–79:** A little muddy. **35–59:** Muddy. **Below 35:** Deep sludge.
 The rules are in `scoring.js`, in plain code with comments.
 
+### The report, and first visits
+The result can be shared two ways, both made on your device: **Download JSON** (the full result, for machines) and
+**Download PDF** (the same result laid out to read: the level and score, each check with what is failing and why, the rules
+for the chosen region, and the clicks if they were counted). **Copy summary** gives the same in plain text.
+
+Every result is labelled with the visit it was made in. A **first visit** means no earlier answer to the site's banner was
+found on this device, so the check shows the site as a new visitor meets it. A **return visit** means you may have answered
+the banner before: the banner may not be shown, and tracking may reflect that earlier choice, so a return visit can look
+cleaner than the first visit was. Selut does not clear the site's cookies to force a first visit (that would erase your
+choice), so for a fresh check, open the site in a private window, first allowing Selut in private windows in the browser's
+extension settings. The score is the same either way; only the wording changes, so a return visit is not mistaken for a
+site that never asks.
+
 ## Two questions, kept apart
 Selut separates **sludge**, a behavioural question with the same answer everywhere (is refusing as easy as accepting?), from
 **the rules**, which differ by region. A site with no banner can be fine in Singapore and a problem in France.
@@ -71,7 +84,7 @@ Two extra checks support it: whether the page links to a **privacy notice**, and
 | **Permissions** | `activeTab` (Selut can read a page only when you click its icon), `scripting` (to run the checks on that page), `storage` (to keep click counts on your device). No access to your history, no access to websites in the background. |
 | **What it reads** | The page you are viewing, as it appears to you: the banner, its buttons, the addresses of files the page loaded, and cookie **names** (never their values). |
 | **What it keeps** | Click counts per website, in your browser's own storage. Clear them any time from the popup. |
-| **What it sends** | Nothing. Results leave your computer only if you choose “Copy summary” or “Download report”, and share them yourself. |
+| **What it sends** | Nothing. Results leave your computer only if you choose “Copy summary”, “Download JSON” or “Download PDF”, and share them yourself. |
 
 ## Install (for now, from the code)
 1. Download this repository, and unzip it.

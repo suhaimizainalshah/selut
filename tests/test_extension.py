@@ -126,6 +126,34 @@ def test_counting_clicks_to_refuse_and_accept(server, browser):
             p.close()
 
 
+def test_a_return_visit_is_labelled_and_worded_honestly(server, browser):
+    page, popup, r = check(browser, server + "/none.html")
+    assert "First visit" in popup.inner_text(".visit-note")
+    page.evaluate("document.cookie = 'OptanonConsent=1; path=/'")   # answered this site's banner before
+    page.reload(); page.wait_for_timeout(300)
+    _, popup2, r2 = check(browser, page.url, fresh=False)
+    assert "Return visit" in popup2.inner_text(".visit-note")
+    detail = popup2.inner_text(".checks")
+    assert "No consent banner on this visit" in detail and "running on this visit" in detail
+    assert "before you chose" not in detail
+    assert r2["level"] == r["level"] and r2["score"] == r["score"]   # labelling only: the score does not change
+    page.close(); popup.close(); popup2.close()
+
+
+def test_the_pdf_report_downloads(server, browser):
+    page, popup, r = check(browser, server + "/sludgy.html")
+    assert "First visit" in popup.inner_text(".visit-note")
+    with popup.expect_download() as download_info:
+        popup.click("#save-pdf")
+    download = download_info.value
+    assert download.suggested_filename.startswith("selut-127.0.0.1-") and download.suggested_filename.endswith(".pdf")
+    data = Path(download.path()).read_bytes()
+    assert data[:8] == b"%PDF-1.4"
+    for phrase in (b"Deep sludge", b"First visit", b"Refusing is hidden behind settings", b"Why it matters"):
+        assert phrase in data
+    page.close(); popup.close()
+
+
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_the_popup_is_accessible(server, browser, scheme):
     axe = next((p for p in (Path("/tmp/axe.js"), ROOT / "node_modules" / "axe-core" / "axe.min.js") if p.exists()), Path("/none"))

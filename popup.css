@@ -51,6 +51,7 @@ main { padding: 0 16px; }
 .score { margin: 2px 0 4px; } .num { font-size: 15px; font-weight: 700; } .of { color: var(--muted); font-size: 12px; }
 .summary { margin: 0; font-size: 13px; color: var(--muted); }
 .note { margin: 10px 0 0; font-size: 12.5px; background: var(--chip-cloudy); border-radius: 12px; padding: 8px 10px; }
+.note.visit-return { background: var(--chip-muddy); }
 
 /* the four checks */
 .checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }

@@ -62,10 +62,14 @@ function render() {
   // name the consent provider only when Selut recognised it: "Banner by unrecognised provider" would read oddly
   var known = a.banner.found && a.banner.provider && a.banner.provider !== 'unrecognised provider';
   $('.summary', t).textContent = r.summary + (known ? ' Banner by ' + a.banner.provider + (a.tcf ? ' (IAB consent framework).' : '.') : '');
+  /* The visit this check was made in, shown every time: it changes what the result means. A return visit is not a fresh
+     check, because the banner may not be shown and tracking may reflect an earlier choice. */
+  var visit = $('.visit-note', t);
   if (a.answeredBefore) {
-    var note = $('.before-note', t);
-    note.hidden = false;
-    note.textContent = 'You may have answered this site’s banner before. For a fresh check, open the site in a private window (first allow Selut in private windows, in the browser’s extension settings).';
+    visit.classList.add('visit-return');
+    visit.textContent = 'Return visit: you may have answered this site’s banner before. The banner may not be shown, and tracking may reflect that earlier choice. For a fresh check, open the site in a private window (first allow Selut in private windows, in the browser’s extension settings).';
+  } else {
+    visit.textContent = 'First visit: no earlier answer to this site’s banner was found on this device, so this is the site as a new visitor meets it.';
   }
   var list = $('.checks', t);
   r.checks.forEach(function (c) {
@@ -91,7 +95,7 @@ function render() {
   document.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { startCount(b.dataset.mode); }); });
   var reset = $('.reset');
   if (reset) reset.addEventListener('click', clearCounts);
-  $('#copy').disabled = false; $('#save').disabled = false;
+  $('#copy').disabled = false; $('#save').disabled = false; $('#save-pdf').disabled = false;
 }
 
 function renderRules() {
@@ -142,7 +146,9 @@ function clearCounts() {
 
 function summaryText() {
   var a = current.analysis, r = current.result;
-  var lines = ['Selut check: ' + a.host, 'Result: ' + r.levelName + ' (' + r.score + '/100)', 'Checked: ' + a.checkedAt.slice(0, 16).replace('T', ' ') + ' (UTC)', ''];
+  var lines = ['Selut check: ' + a.host, 'Result: ' + r.levelName + ' (' + r.score + '/100)',
+    'Visit: ' + (r.visit === 'return' ? 'return visit — you may have answered this site’s banner before' : 'first visit — no earlier answer found'),
+    'Checked: ' + a.checkedAt.slice(0, 16).replace('T', ' ') + ' (UTC)', ''];
   r.checks.forEach(function (c) { lines.push('- ' + c.title + ': ' + c.detail); });
   if (current.rules) {
     lines.push('', 'Rules for visitors in ' + current.rules.region.name + ' (general guidance, not legal advice):');
@@ -152,14 +158,25 @@ function summaryText() {
   return lines.join('\n');
 }
 
+/* The report, in the shape both downloads share: JSON for machines, PDF for people. */
+function reportObject() {
+  return { tool: 'Selut', version: chrome.runtime.getManifest().version, result: current.result, analysis: current.analysis, clicks: current.clicks,
+           region: current.region, visit: current.result.visit,
+           rules: current.rules ? { region: current.rules.region.name, checked: current.rules.region.checked, summary: current.rules.region.summary, items: current.rules.items } : null };
+}
+
 $('#copy').addEventListener('click', function () {
   navigator.clipboard.writeText(summaryText()).then(function () { $('#copy').textContent = 'Copied'; setTimeout(function () { $('#copy').textContent = 'Copy summary'; }, 1500); });
 });
 $('#save').addEventListener('click', function () {
-  var report = { tool: 'Selut', version: chrome.runtime.getManifest().version, result: current.result, analysis: current.analysis, clicks: current.clicks,
-                 region: current.region, rules: current.rules ? { region: current.rules.region.name, checked: current.rules.region.checked, items: current.rules.items } : null };
-  var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })),
+  var a = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(reportObject(), null, 2)], { type: 'application/json' })),
                     download: 'selut-' + current.analysis.host + '-' + current.analysis.checkedAt.slice(0, 10) + '.json' });
+  document.body.appendChild(a); a.click(); a.remove();
+});
+$('#save-pdf').addEventListener('click', function () {
+  var pdf = selutReportPdf(reportObject());
+  var a = el('a', { href: URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' })),
+                    download: 'selut-' + current.analysis.host + '-' + current.analysis.checkedAt.slice(0, 10) + '.pdf' });
   document.body.appendChild(a); a.click(); a.remove();
 });
 

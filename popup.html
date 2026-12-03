@@ -25,7 +25,7 @@
       <p class="summary"></p>
     </div>
   </section>
-  <p class="note before-note" hidden></p>
+  <p class="note visit-note"></p>
   <ul class="checks" aria-label="The four checks"></ul>
   <section class="rules" aria-labelledby="rules-h">
     <div class="rules-head">
@@ -58,11 +58,13 @@
   <p class="private"><span aria-hidden="true">🔒</span> Checked on this device. Nothing leaves your browser.</p>
   <div class="row small">
     <button class="link" id="copy" disabled>Copy summary</button>
-    <button class="link" id="save" disabled>Download report</button>
+    <button class="link" id="save" disabled>Download JSON</button>
+    <button class="link" id="save-pdf" disabled>Download PDF</button>
   </div>
 </footer>
 <script src="scoring.js"></script>
 <script src="rules.js"></script>
+<script src="pdf.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
