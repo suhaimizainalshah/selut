@@ -44,6 +44,7 @@ main { padding: 0 16px; }
 .lv-clear .liquid { background: var(--clear); }
 .lv-cloudy .liquid { background: var(--cloudy); } .lv-cloudy .p1, .lv-cloudy .p2 { opacity: .5; }
 .lv-muddy .liquid { background: var(--muddy); } .lv-muddy .p { opacity: .7; }
+.lv-unknown .liquid { background: var(--line); } .lv-unknown .p { opacity: 0; }
 .lv-sludge .liquid { background: var(--sludge); } .lv-sludge .p { opacity: .9; background: rgba(30, 18, 8, .7); }
 @media (prefers-reduced-motion: reduce) { .liquid, .p { animation: none; } }
 

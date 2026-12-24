@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Closed shadow root</title></head><body><h1>A banner in a closed shadow root</h1>
+<div id="host"></div>
+<script>
+ var host = document.getElementById('host'), root = host.attachShadow({ mode: 'closed' });
+ root.innerHTML = '<div role="dialog" style="position:fixed;top:0;left:0;right:0;padding:20px;background:#fff"><p>We use cookies.</p>' +
+   '<button id="a" style="padding:12px 30px">Accept all</button> <button id="r" style="padding:12px 30px">Reject all</button></div>';
+ root.getElementById('a').onclick = root.getElementById('r').onclick = () => host.remove();
+ window.refuseAt = () => { var b = root.getElementById('r').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+</script></body></html>

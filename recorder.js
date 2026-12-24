@@ -7,7 +7,7 @@
 function selutRecord(mode) {
   if (window.__selutRecording) return 'already';
   window.__selutRecording = true;
-  var clicks = 0, start = Date.now(), host = location.hostname, done = false;
+  var clicks = 0, start = Date.now(), host = location.hostname, done = false, goneAt = 0;
   var banner = (typeof selutFindBanner === 'function') ? selutFindBanner() : null;
 
   /* The chip lives in its own shadow root, so the page's styles cannot change it, and its clicks are not counted. */
@@ -41,7 +41,10 @@ function selutRecord(mode) {
     document.removeEventListener('click', onClick, true);
     clearInterval(timer);
     var seconds = Math.round((Date.now() - start) / 1000);
-    if (saved) {
+    if (saved && !clicks) {
+      /* Clicks inside another website's frame cannot be seen. "0 clicks" would be a false result, so it is not kept. */
+      t.textContent = 'No clicks were counted, so nothing was saved. This banner may be in a protected frame that Selut cannot see into.';
+    } else if (saved) {
       chrome.storage.local.get('results', function (r) {
         var all = r.results || {};
         all[host] = all[host] || {};
@@ -58,9 +61,14 @@ function selutRecord(mode) {
   root.getElementById('d').addEventListener('click', function () { finish(true); });
   root.getElementById('x').addEventListener('click', function () { finish(false); });
 
-  /* Stop by itself once the banner has gone: the choice has been made. */
+  /* Stop by itself once the banner has gone: the choice has been made. If a second screen (such as settings) has taken its
+     place, keep counting until that has gone too. */
   var timer = setInterval(function () {
-    if (banner && banner.el && (!document.contains(banner.el) || !selutVisible(banner.el))) setTimeout(function () { finish(true); }, 400);
+    if (!banner || (banner.el.isConnected && selutShown(banner.el))) return;
+    if (!goneAt) { goneAt = Date.now(); return; }
+    var next = selutFindBanner();
+    if (next && selutButtons(next.el).some(function (x) { return x.kind === 'accept' || x.kind === 'reject'; })) { banner = next; goneAt = 0; return; }
+    finish(true);
   }, 500);
   return 'started';
 }

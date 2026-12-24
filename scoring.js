@@ -2,7 +2,8 @@
    The weights are deliberately simple and published (README.md), so anyone can see how a level is reached.
 
    Points: refusing on the first screen 35, equal prominence 20, nothing tracking before you chose 35, refusing takes no more clicks
-   than accepting 10. Checks that could not be measured are left out, and the score is scaled to what was measured. */
+   than accepting 10. Checks that could not be measured are left out, and the score is scaled to what was measured.
+   If the banner's buttons could not be read, there is no score at all. */
 
 var SELUT_LEVELS = [
   [80, 'clear', 'Clear water', 'Refusing is as easy as accepting, and nothing tracked you before you chose.'],
@@ -52,6 +53,9 @@ function selutScore(a, clicks) {
                             : 'Tracking loaded, but there was no visible way to say yes or no.')
                  : 'No well-known tracking was found, so there was nothing to ask about.',
         refuseWhy, tiers.ads.length ? 0 : tracking ? 15 : 35, 35);
+  } else if (b.unread) {
+    add('refuse', 'unknown', 'The banner’s buttons could not be read', 'There is a banner, but it is in a protected frame or uses words Selut does not know. Look for a refuse button yourself.',
+        'A fair check says when it cannot see, instead of guessing.', 0, 0);
   } else if (b.rejectOnFirstScreen) {
     add('refuse', 'clear', 'You can refuse on the first screen', 'There is a “' + b.reject.label + '” button next to “' + (b.accept ? b.accept.label : 'accept') + '”.',
         'Making the private choice one click away removes sludge: the friction that makes a good choice harder.', 35, 35);
@@ -68,7 +72,7 @@ function selutScore(a, clicks) {
     add('prominence', b.equalProminence ? 'clear' : 'muddy', b.equalProminence ? 'Accept and refuse look equally important' : 'Accept stands out more than refuse',
         b.equalProminence ? 'Both buttons are a similar size and style.' : 'The accept button is bigger or more colourful than the refuse button.',
         'Making one option more eye-catching steers choices through salience: people pick what they notice first.', b.equalProminence ? 20 : 6, 20);
-  } else if (b.found && b.accept) {
+  } else if (b.found && b.accept && !b.unread) {
     add('prominence', 'sludge', 'Only accepting is offered prominently', 'There is no refuse button to compare with.',
         'Salience: the only bright button on the screen is the one most people will press.', 0, 20);
   }
@@ -103,6 +107,8 @@ function selutScore(a, clicks) {
 
   var score = possible ? Math.round(100 * earned / possible) : 0;
   var level = SELUT_LEVELS.filter(function (l) { return score >= l[0]; })[0];
+  /* A level compares refusing with accepting. If the banner could not be read there is nothing to compare, so no score is given. */
+  if (b.unread) { score = null; level = [0, 'unknown', 'Not enough to judge', 'Selut found a banner but could not read its buttons, so it gives no score. The other checks still apply.']; }
   /* The visit this check was made in: 'first' (no earlier answer found) or 'return' (you may have answered before).
      The score does not change between them, but what the result means does, so it is labelled everywhere the result is shown. */
   return { score: score, level: level[1], levelName: level[2], summary: level[3], checks: checks, visit: a.answeredBefore ? 'return' : 'first' };

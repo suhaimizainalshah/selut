@@ -67,7 +67,7 @@ def check(browser, url, scheme="light", fresh=True):
     popup.emulate_media(color_scheme=scheme)
     popup.goto(f"chrome-extension://{ext_id}/popup.html?tab={tab}")
     popup.wait_for_selector(".level")
-    out = {"level": popup.inner_text(".level"), "score": int(popup.inner_text(".num")),
+    out = {"level": popup.inner_text(".level"), "score": int(popup.inner_text(".num")) if popup.is_visible(".score") else None,
            "checks": [c.inner_text().split("\n")[1] for c in popup.query_selector_all(".check")]}
     return page, popup, out
 
@@ -234,3 +234,83 @@ def test_elsewhere_invites_a_choice_instead_of_saying_all_is_well(server, browse
     choose(popup, "OTHER")
     assert "Choose a region above" in rules(popup) and "Nothing here stands out" not in rules(popup)
     page.close(); popup.close()
+
+
+def test_a_german_banner_is_read(server, browser):
+    page, popup, r = check(browser, server + "/german.html")
+    assert "You can refuse on the first screen" in r["checks"] and r["level"] == "Clear water"
+    page.close(); popup.close()
+
+
+@pytest.mark.parametrize("name", ["unknown-language", "protected-frame"])
+def test_an_unreadable_banner_is_never_accused(server, browser, name):
+    page, popup, r = check(browser, server + f"/{name}.html")
+    assert r["level"] == "Not enough to judge" and r["score"] is None
+    assert "The banner’s buttons could not be read" in r["checks"]
+    assert "No way to refuse on the first screen" not in r["checks"] and "Only accepting is offered prominently" not in r["checks"]
+    for code in ("EU", "CH"):
+        choose(popup, code)
+        assert "could not be read" in rules(popup) and "Refusing is not offered" not in rules(popup) and "no clear way to refuse" not in rules(popup)
+    with popup.expect_download() as d:
+        popup.click("#save-pdf")
+    data = Path(d.value.path()).read_bytes()
+    assert b"Not enough to judge" in data and b"null" not in data
+    page.close(); popup.close()
+
+
+def test_a_banner_in_a_closed_shadow_root_is_read_and_counted(server, browser):
+    page, popup, r = check(browser, server + "/closed-shadow.html")
+    assert "You can refuse on the first screen" in r["checks"]
+    popup.click("[data-mode=refuse]")
+    page.wait_for_timeout(1500)
+    assert page.query_selector("[data-selut]"), "counting must not stop while the banner is still showing"
+    page.mouse.click(*page.evaluate("window.refuseAt()"))
+    page.wait_for_timeout(1800)
+    assert browser[1].evaluate("chrome.storage.local.get('results').then(r => r.results['127.0.0.1'].refuse.clicks)") == 1
+    page.close(); popup.close()
+
+
+def test_a_cookie_set_as_the_banner_opens_is_still_a_first_visit(server, browser):
+    page, popup, r = check(browser, server + "/onetrust.html")
+    assert "First visit" in popup.inner_text(".visit-note")
+    page.close(); popup.close()
+
+
+def test_counting_goes_on_when_a_second_screen_replaces_the_first(server, browser):
+    page, popup, _ = check(browser, server + "/onetrust.html")
+    popup.click("[data-mode=refuse]")
+    page.wait_for_timeout(300)
+    page.click("#manage"); page.wait_for_timeout(1800); page.click("#rej")
+    page.wait_for_timeout(1800)
+    assert browser[1].evaluate("chrome.storage.local.get('results').then(r => r.results['127.0.0.1'].refuse.clicks)") == 2
+    page.close(); popup.close()
+
+
+def test_zero_clicks_are_not_saved(server, browser):
+    page, popup, _ = check(browser, server + "/protected-frame.html")
+    browser[1].evaluate("chrome.storage.local.remove('results')")
+    popup.click("[data-mode=refuse]")
+    page.wait_for_timeout(300)
+    page.evaluate("document.querySelector('iframe').remove()")
+    page.wait_for_timeout(1800)
+    assert browser[1].evaluate("chrome.storage.local.get('results').then(r => r.results || null)") is None
+    page.close(); popup.close()
+
+
+@pytest.mark.parametrize("kind,labels", [
+    ("reject", ["Reject all", "Do not consent", "Accept only necessary", "Accept essential cookies", "Necessary cookies only", "Don’t accept", "Tolak semua",
+                "Tout refuser", "Continuer sans accepter", "Alle ablehnen", "Nur notwendige Cookies", "Weiter ohne Einwilligung", "Rechazar todo",
+                "Solo necesarias", "Rifiuta tutto", "Continua senza accettare", "Alles weigeren", "Alleen noodzakelijke cookies", "Rejeitar tudo",
+                "Apenas necessários", "Odrzuć wszystkie", "Tylko niezbędne", "Nie zgadzam się"]),
+    ("accept", ["Accept all", "Consent", "I agree", "Accept necessary cookies and analytics", "Terima semua", "Tout accepter", "J’accepte", "Alle akzeptieren",
+                "Aceptar todo", "Accetta tutti", "Alles accepteren", "Aceitar tudo", "Akceptuję wszystkie", "Zgadzam się"]),
+    ("settings", ["Manage options", "Allow selection", "Consent preferences", "Paramétrer", "Einstellungen", "Auswahl erlauben", "Configurar", "Personalizza",
+                  "Instellingen", "Definições", "Ustawienia", "Więcej"]),
+    ("other", ["Privacy policy", "Close", "Datenschutzerklärung", "Subscribe", "Booking", "Elutasítom"])])
+def test_button_words(kind, labels):
+    import subprocess
+    js = (ROOT / "analyser.js").read_text() + """
+      var W = SELUT_WORDS;
+      console.log(JSON.stringify(JSON.parse(process.argv[1]).map(l => W.reject.test(l) ? 'reject' : W.settings.test(l) ? 'settings' : W.accept.test(l) ? 'accept' : 'other')))"""
+    out = json.loads(subprocess.run(["node", "-e", js, json.dumps(labels)], capture_output=True, text=True, check=True).stdout)
+    assert {l: k for l, k in zip(labels, out) if k != kind} == {}
