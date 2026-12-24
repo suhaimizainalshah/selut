@@ -48,10 +48,10 @@ PRIVATE BY DESIGN
 • Results leave your computer only if you choose “Copy summary”, “Download JSON” or “Download PDF”.
 
 LANGUAGES
-Banner wording is recognised in English, Malay, Indonesian and French, and sixteen common consent providers are recognised by name.
+Banner wording is recognised in English, Malay, Indonesian, French, German, Spanish, Italian, Dutch, Portuguese and Polish, and sixteen common consent providers are recognised by name.
 
 LIMITS
-Banners can differ by country and change over time, so each result is a dated snapshot. Selut checks websites, not mobile apps. It measures; it does not judge whether a site breaks the law.
+Banners can differ by country and change over time, so each result is a dated snapshot. If a banner cannot be read, Selut says so and gives no score. Selut checks websites, not mobile apps. It measures; it does not judge whether a site breaks the law.
 
 Made by AI Benar Advisory, London. Open source, under the MIT licence.
 ```

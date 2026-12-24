@@ -156,7 +156,7 @@ function selutReportPdf(report) {
   visitLines.forEach(function (ln) { draw('/F2', 11, M + 8, vy - 11, ln); vy -= 16.5; });
   y -= boxH + 14;
   /* verdict */
-  draw('/F2', 15, M, y - 15, r.levelName + ' — ' + r.score + ' / 100'); y -= 22;
+  draw('/F2', 15, M, y - 15, r.levelName + (r.score === null ? '' : ' — ' + r.score + ' / 100')); y -= 22;
   para(r.summary, 11, false, 4);
   /* the checks */
   heading('What Selut found');

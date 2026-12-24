@@ -34,13 +34,15 @@ than one that takes five, whatever people would actually prefer.
 | **Tracking before you chose** | Well-known tracking services that loaded, and tracking cookies set, before any answer | A default you never agreed to |
 | **Clicks to refuse and to accept** | Counted as you click, in a recording mode | Measuring effort makes sludge visible |
 
-Banner wording is recognised in **English, Malay, Indonesian and French**, and sixteen common consent providers
+Banner wording is recognised in **English, Malay, Indonesian, French, German, Spanish, Italian, Dutch, Portuguese and Polish**,
+and sixteen common consent providers
 (OneTrust, Cookiebot, Didomi, Usercentrics and others) are recognised by name.
 
 ### How the level is worked out
 Points: refusing on the first screen **35**, equal prominence **20**, nothing tracking before you chose **35**, refusing
 taking no more clicks than accepting **10**. Analytics alone earns part of the points (15 of 35); advertising or session recording earns none. Checks that could not be measured are left out, and the score is scaled to what
-was measured. **80 or more:** Clear water. **60–79:** A little muddy. **35–59:** Muddy. **Below 35:** Deep sludge.
+was measured. If a banner is there but its buttons could not be read, Selut says **Not enough to judge** and gives no score.
+**80 or more:** Clear water. **60–79:** A little muddy. **35–59:** Muddy. **Below 35:** Deep sludge.
 The rules are in `scoring.js`, in plain code with comments.
 
 ### The report, and first visits
@@ -49,7 +51,8 @@ The result can be shared two ways, both made on your device: **Download JSON** (
 for the chosen region, and the clicks if they were counted). **Copy summary** gives the same in plain text.
 
 Every result is labelled with the visit it was made in. A **first visit** means no earlier answer to the site's banner was
-found on this device, so the check shows the site as a new visitor meets it. A **return visit** means you may have answered
+found on this device, so the check shows the site as a new visitor meets it. A banner that is still asking counts as a first
+visit, even if its provider has already set a cookie. A **return visit** means you may have answered
 the banner before: the banner may not be shown, and tracking may reflect that earlier choice, so a return visit can look
 cleaner than the first visit was. Selut does not clear the site's cookies to force a first visit (that would erase your
 choice), so for a fresh check, open the site in a private window, first allowing Selut in private windows in the browser's
@@ -97,7 +100,8 @@ Two extra checks support it: whether the page links to a **privacy notice**, and
 
 ## Limits
 - **Banners differ by country:** visitors in the EU, the UK and Asia often see different versions. Note where a check was made.
-- **Some banners are hard to read:** a few sit inside protected frames an extension cannot fully inspect.
+- **Some banners cannot be read:** a few sit inside protected frames, or use a language not listed above. Selut then gives no score,
+  and it does not save a count of zero clicks.
 - **Sites change:** every result is a dated snapshot.
 - **The tracker list is short on purpose:** well-known services only. A site can track in other ways Selut does not see.
 - **Websites only:** Selut cannot check mobile apps.
@@ -121,8 +125,8 @@ Everything for the listing is in this repository:
 
 ## Tests
 `tests/test_store_kit.py` checks the store images' sizes, the summary's length and the package's contents.
-`tests/test_extension.py` loads Selut as a real extension in Chromium and checks five test pages (fair, sludgy, French, Malay,
-and tracking with no banner) through the popup, counts clicks, and checks accessibility in light and dark mode.
+`tests/test_extension.py` loads Selut as a real extension in Chromium and checks test pages (including fair, sludgy, French, Malay,
+German, unreadable banners and tracking with no banner) through the popup, counts clicks, and checks accessibility in light and dark mode.
 `pip install pytest playwright && python -m playwright install chromium && npm install --no-save axe-core@4 && pytest -q tests`
 
 ## About

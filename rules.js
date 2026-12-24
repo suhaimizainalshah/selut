@@ -96,10 +96,13 @@ function selutRules(a, code) {
   if (r.consentFor.length && (tiers.ads.length || (r.consentFor.indexOf('analytics') !== -1 && tiers.analytics.length)) && !b.found) {
     items.push({ status: 'sludge', text: 'No consent banner was found, although tracking that generally needs consent is running.' });
   }
-  if (r.consentFor.length && b.found && !b.rejectOnFirstScreen) {
+  if (b.unread && (r.consentFor.length || r.needsRefusal)) {
+    items.push({ status: 'unknown', text: 'A banner was found, but its buttons could not be read, so Selut cannot say whether refusing is offered.' });
+  }
+  if (r.consentFor.length && b.found && !b.unread && !b.rejectOnFirstScreen) {
     items.push({ status: 'muddy', text: 'Refusing is not offered on the first screen. Regulators’ guidance generally expects refusing to be as easy as accepting.' });
   }
-  if (r.needsRefusal && (tiers.ads.length || tiers.analytics.length) && !(b.found && b.reject)) {
+  if (r.needsRefusal && (tiers.ads.length || tiers.analytics.length) && !b.unread && !(b.found && b.reject)) {
     items.push({ status: 'muddy', text: 'Tracking is running, and no clear way to refuse it was found on this page.' });
   }
   if (r.needsDoNotSellIfAds && tiers.ads.length) {

@@ -58,7 +58,7 @@ function render() {
   $('.host', t).textContent = a.host;
   $('.hero', t).classList.add('lv-' + r.level);
   $('.level', t).textContent = r.levelName;
-  $('.num', t).textContent = r.score;
+  if (r.score === null) $('.score', t).hidden = true; else $('.num', t).textContent = r.score;
   // name the consent provider only when Selut recognised it: "Banner by unrecognised provider" would read oddly
   var known = a.banner.found && a.banner.provider && a.banner.provider !== 'unrecognised provider';
   $('.summary', t).textContent = r.summary + (known ? ' Banner by ' + a.banner.provider + (a.tcf ? ' (IAB consent framework).' : '.') : '');
@@ -146,7 +146,7 @@ function clearCounts() {
 
 function summaryText() {
   var a = current.analysis, r = current.result;
-  var lines = ['Selut check: ' + a.host, 'Result: ' + r.levelName + ' (' + r.score + '/100)',
+  var lines = ['Selut check: ' + a.host, 'Result: ' + r.levelName + (r.score === null ? ' (no score)' : ' (' + r.score + '/100)'),
     'Visit: ' + (r.visit === 'return' ? 'return visit — you may have answered this site’s banner before' : 'first visit — no earlier answer found'),
     'Checked: ' + a.checkedAt.slice(0, 16).replace('T', ' ') + ' (UTC)', ''];
   r.checks.forEach(function (c) { lines.push('- ' + c.title + ': ' + c.detail); });
