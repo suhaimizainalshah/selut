@@ -182,6 +182,13 @@ function selutReportPdf(report) {
   } else {
     para('Clicks were not counted for this check.', 11, false, 4);
   }
+  if (report.comparison && report.visits && Object.keys(report.visits).length) {
+    heading('Before and after');
+    para(report.comparison.text, 11, false, 4);
+    [['before', 'Before choosing'], ['refuse', 'After refusing'], ['accept', 'After accepting']].forEach(function (s) {
+      var v = report.visits[s[0]]; if (v) para('•  ' + s[1] + ', ' + selutPdfDate(v.at) + ': trackers ' + (v.trackers.join(', ') || 'none seen') + '; ' + v.cookies.length + ' cookies; ' + v.storage.length + ' storage entries.', 11, false, 2);
+    });
+  }
   /* footer note */
   rule();
   para('Checked with Selut ' + (report.version || '') + ', on this device. Results are a snapshot; banners can differ by country and over time.', 10, false, 0);

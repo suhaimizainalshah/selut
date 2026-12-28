@@ -30,8 +30,8 @@ than one that takes five, whatever people would actually prefer.
 | Check | What it looks for | The behavioural idea |
 | --- | --- | --- |
 | **Refusing on the first screen** | A button to refuse, next to the button to accept, not hidden behind “settings” | Each extra step is sludge |
-| **Equal prominence** | Whether “refuse” is as large and as colourful as “accept” | Salience: people choose what they notice |
-| **Tracking before you chose** | Well-known tracking services that loaded, and tracking cookies set, before any answer | A default you never agreed to |
+| **Equal prominence** | Whether “refuse” is as large and as colourful as “accept”, can be read, and is on screen, uncovered and switched on | Salience: people choose what they notice |
+| **Tracking before you chose** | Well-known tracking services the browser asked for, and tracking cookies set, before any answer | A default you never agreed to |
 | **Clicks to refuse and to accept** | Counted as you click, in a recording mode | Measuring effort makes sludge visible |
 
 Banner wording is recognised in **English, Malay, Indonesian, French, German, Spanish, Italian, Dutch, Portuguese and Polish**,
@@ -42,6 +42,9 @@ and sixteen common consent providers
 Points: refusing on the first screen **35**, equal prominence **20**, nothing tracking before you chose **35**, refusing
 taking no more clicks than accepting **10**. Analytics alone earns part of the points (15 of 35); advertising or session recording earns none. Checks that could not be measured are left out, and the score is scaled to what
 was measured. If a banner is there but its buttons could not be read, Selut says **Not enough to judge** and gives no score.
+It does the same when a page loaded 250 files or more, no tracker was seen and the other checks are good, because browsers may stop
+listing files at that point. A tracker address that is in the page but was not seen loading is listed, and costs no points.
+Click counts older than 30 days are shown with their date but are not used in the score. Only clicks on the banner and its settings count.
 **80 or more:** Clear water. **60–79:** A little muddy. **35–59:** Muddy. **Below 35:** Deep sludge.
 The rules are in `scoring.js`, in plain code with comments.
 
@@ -58,6 +61,12 @@ cleaner than the first visit was. Selut does not clear the site's cookies to for
 choice), so for a fresh check, open the site in a private window, first allowing Selut in private windows in the browser's
 extension settings. The score is the same either way; only the wording changes, so a return visit is not mistaken for a
 site that never asks.
+
+### Before and after
+**Before and after** compares up to three visits to one site: before choosing, after refusing and after accepting. Each holds the names
+of the trackers, cookies and storage entries seen, never their values. It then says whether a tracker on Selut's list was still seen
+after refusing. Start each choice in a new private window, and reload after choosing: Selut will not save a visit while the banner is
+still asking, or twice from the same page load. It cannot tell which choice you made, so save each visit under the right button.
 
 ## Two questions, kept apart
 Selut separates **sludge**, a behavioural question with the same answer everywhere (is refusing as easy as accepting?), from
@@ -86,7 +95,7 @@ Two extra checks support it: whether the page links to a **privacy notice**, and
 | --- | --- |
 | **Permissions** | `activeTab` (Selut can read a page only when you click its icon), `scripting` (to run the checks on that page), `storage` (to keep click counts on your device). No access to your history, no access to websites in the background. |
 | **What it reads** | The page you are viewing, as it appears to you: the banner, its buttons, the addresses of files the page loaded, and cookie **names** (never their values). |
-| **What it keeps** | Click counts per website, in your browser's own storage. Clear them any time from the popup. |
+| **What it keeps** | Click counts, the visits you save for comparison and your region choice, per website, in your browser's own storage. Clear them any time from the popup. |
 | **What it sends** | Nothing. Results leave your computer only if you choose “Copy summary”, “Download JSON” or “Download PDF”, and share them yourself. |
 
 ## Install (for now, from the code)
@@ -103,7 +112,8 @@ Two extra checks support it: whether the page links to a **privacy notice**, and
 - **Some banners cannot be read:** a few sit inside protected frames, or use a language not listed above. Selut then gives no score,
   and it does not save a count of zero clicks.
 - **Sites change:** every result is a dated snapshot.
-- **The tracker list is short on purpose:** well-known services only. A site can track in other ways Selut does not see.
+- **The tracker list is short on purpose:** well-known services only. A site can track in other ways Selut does not see,
+  such as through its own address, on its servers, or with cookies that pages are not allowed to read.
 - **Websites only:** Selut cannot check mobile apps.
 - **Selut measures; it does not judge legality.** Whether a banner complies with the law depends on the country and the facts.
 

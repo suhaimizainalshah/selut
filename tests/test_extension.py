@@ -75,7 +75,7 @@ def check(browser, url, scheme="light", fresh=True):
 def test_a_fair_banner_is_clear_water(server, browser):
     page, popup, r = check(browser, server + "/fair.html")
     assert r["level"] == "Clear water" and r["score"] == 100
-    assert "You can refuse on the first screen" in r["checks"] and "Nothing tracked you before you chose" in r["checks"]
+    assert "You can refuse on the first screen" in r["checks"] and "No tracker on our list was seen before you chose" in r["checks"]
     page.close(); popup.close()
 
 
@@ -178,7 +178,7 @@ def choose(popup, code):
 
 def test_a_tag_manager_alone_is_not_counted_as_tracking(server, browser):
     page, popup, r = check(browser, server + "/gtm.html")
-    assert "Nothing tracked you before you chose" in r["checks"] and r["level"] == "Clear water"
+    assert "No tracker on our list was seen before you chose" in r["checks"] and r["level"] == "Clear water"
     assert "tag manager" in popup.inner_text(".checks")
     page.close(); popup.close()
 
@@ -314,3 +314,123 @@ def test_button_words(kind, labels):
       console.log(JSON.stringify(JSON.parse(process.argv[1]).map(l => W.reject.test(l) ? 'reject' : W.settings.test(l) ? 'settings' : W.accept.test(l) ? 'accept' : 'other')))"""
     out = json.loads(subprocess.run(["node", "-e", js, json.dumps(labels)], capture_output=True, text=True, check=True).stdout)
     assert {l: k for l, k in zip(labels, out) if k != kind} == {}
+
+
+BANNER = '<!doctype html><html lang="en"><meta charset="utf-8"><title>x</title><body><p>hi</p><div role="dialog" style="position:fixed;bottom:0;left:0;right:0;background:#fff;z-index:9;padding:20px;max-height:120px;overflow:auto">We use cookies. %s</div>%s'
+SIZE = "width:150px;height:44px;border:0;"
+
+
+def button(text, style="background:#eee;color:#111;", extra=""):
+    return f'<button style="{SIZE}{style}" {extra}>{text}</button>'
+
+
+ACCEPT = button("Accept all")
+
+
+def made(browser, server, buttons, after="", name="made.html"):
+    """Opens a page made for one test, at the local test address."""
+    ctx = browser[0]
+    ctx.route(f"**/{name}", lambda r: r.fulfill(status=200, content_type="text/html", body=BANNER % (buttons, after)))
+    try:
+        return check(browser, f"{server}/{name}")
+    finally:
+        ctx.unroute(f"**/{name}")
+
+
+@pytest.mark.parametrize("refuse, reason", [
+    (button("Reject all", "background:#fff;color:#ddd;"), "contrast of 1.4 to 1"),
+    (button("Reject all", "background:#eee;position:fixed;left:-5000px;"), "placed off the screen"),
+    ('<span style="opacity:0">' + button("Reject all") + "</span>", "too faint to see"),
+    (button("Reject all", extra="disabled"), "switched off"),
+    ('<span style="position:relative;display:inline-block">' + button("Reject all") + '<i style="position:absolute;inset:0;background:#fff"></i></span>', "something else covers it"),
+    (f'<a href="/p" style="display:inline-block;background:#eee;{SIZE}">How to reject cookies</a>', "no button to refuse"),
+])
+def test_a_refuse_button_people_cannot_use_is_not_equal(server, browser, refuse, reason):
+    page, popup, r = made(browser, server, ACCEPT + refuse)
+    assert r["score"] < 100 and "Accept and refuse look equally important" not in r["checks"] and reason in popup.inner_text(".checks"), popup.inner_text(".checks")
+    page.close(); popup.close()
+
+
+def test_equal_readable_buttons_are_still_equal_and_scrolling_is_described(server, browser):
+    page, popup, r = made(browser, server, button("Accept all", "background:#075;color:#fff;") + button("Reject all", "background:#075;color:#fff;"))
+    assert r["score"] == 100 and "Accept and refuse look equally important" in r["checks"]
+    page.close(); popup.close()
+    page, popup, r = made(browser, server, ACCEPT + '<div style="height:300px"></div>' + button("Reject all"))
+    assert "You can refuse on the first screen" in r["checks"] and "You must scroll to reach it" in popup.inner_text(".checks")
+    page.close(); popup.close()
+
+
+def test_a_script_held_back_until_consent_is_not_a_running_tracker(server, browser):
+    held = '<script type="text/plain" src="https://connect.facebook.net/x.js"></script>'
+    page, popup, r = made(browser, server, ACCEPT + button("Reject all"), held)
+    assert r["score"] == 100 and "not seen loading: Meta (Facebook) Pixel" in popup.inner_text(".checks")
+    page.close(); popup.close()
+    page, popup, r = made(browser, server, ACCEPT + button("Reject all"), held.replace(' type="text/plain"', ""))
+    assert "1 tracker running before you chose" in r["checks"]
+    page.close(); popup.close()
+
+
+def test_a_full_file_list_never_gives_a_clean_result(server, browser):
+    many = "<script>for (let i = 0; i < 260; i++) new Image().src = '/p.png?' + i</script>"
+    page, popup, r = made(browser, server, ACCEPT + button("Reject all"), many)
+    popup.close(); page.wait_for_timeout(1500)
+    sw = browser[1]; popup = browser[0].new_page()
+    tab = sw.evaluate("u => chrome.tabs.query({}).then(t => t.find(x => x.url === u).id)", page.url)
+    popup.goto(f"chrome-extension://{browser[2]}/popup.html?tab={tab}"); popup.wait_for_selector(".level")
+    assert popup.inner_text(".level") == "Not enough to judge", popup.inner_text(".checks") + str(sw.evaluate("chrome.storage.local.get()"))
+    assert "too many files to be sure" in popup.inner_text(".checks") and not popup.is_visible(".score")
+    page.close(); popup.close()
+
+
+def test_only_clicks_on_the_banner_are_counted_and_old_counts_are_not_scored(server, browser):
+    sw = browser[1]; sw.evaluate("chrome.storage.local.clear()")
+    page, popup, _ = made(browser, server, ACCEPT + button("Reject all", extra='onclick="this.parentNode.remove()"'), '<button id="other">Unrelated</button>')
+    popup.click("[data-mode=refuse]"); page.wait_for_timeout(300)
+    for _ in range(3):
+        page.click("#other")
+    page.click("text=Reject all"); page.wait_for_timeout(1800)
+    saved = sw.evaluate("chrome.storage.local.get('results')")["results"]["127.0.0.1"]
+    assert saved["refuse"]["clicks"] == 1
+    page.close(); popup.close() if not popup.is_closed() else None
+    old = {"clicks": 1, "seconds": 1, "at": "2020-01-02T00:00:00.000Z"}
+    sw.evaluate("r => chrome.storage.local.set({ results: { '127.0.0.1': r } })", {"refuse": old, "accept": old})
+    page, popup, r = made(browser, server, ACCEPT + button("Reject all"))
+    assert "Clicks not counted yet" in r["checks"] and "Counted on 2020-01-02" in popup.inner_text(".bars")
+    sw.evaluate("chrome.storage.local.clear()"); page.close(); popup.close()
+
+
+@pytest.mark.parametrize("honest", [True, False])
+def test_before_and_after_finds_tracking_after_a_refusal(server, browser, honest, tmp_path):
+    """A site that stops tracking when refused, and one that does not."""
+    ctx, sw, ext_id = browser; sw.evaluate("chrome.storage.local.clear()"); name = "visits.html"
+    load = "const s = document.createElement('script'); s.src = 'https://connect.facebook.net/x.js'; document.head.append(s);"
+    script = ("<script>const said = document.cookie.match(/cookie_consent=(\\w+)/)?.[1]; const box = document.querySelector('[role=dialog]'); if (said) box.remove();"
+              f"if (said === 'yes' || (said === 'no' && {str(not honest).lower()})) {{ {load} }} function say(x) {{ document.cookie = 'cookie_consent=' + x; box.remove(); }}</script>")
+    body = BANNER % (button("Accept all", extra="onclick=\"say('yes')\"") + button("Reject all", extra="onclick=\"say('no')\""), script)
+    ctx.route(f"**/{name}", lambda r: r.fulfill(status=200, content_type="text/html", body=body))
+    ctx.clear_cookies(); page = ctx.new_page(); page.goto(f"{server}/{name}")
+
+    def save(stage):
+        tab = sw.evaluate("u => chrome.tabs.query({}).then(t => Math.max(...t.filter(x => x.url === u).map(x => x.id)))", page.url)
+        popup = ctx.new_page(); popup.goto(f"chrome-extension://{ext_id}/popup.html?tab={tab}"); popup.wait_for_selector(".level")
+        popup.click(f"[data-stage={stage}]"); popup.wait_for_timeout(300); return popup
+
+    save("before").close()
+    p = save("refuse"); assert "still asking" in p.inner_text(".visits-note"); p.close()
+    page.click("text=Reject all")
+    p = save("refuse"); assert "Reload the page first" in p.inner_text(".visits-note"); p.close()
+    page.reload(); page.wait_for_timeout(400); p = save("refuse")
+    assert ("No tracker on our list was seen after refusing" if honest else "Still seen after refusing: Meta (Facebook) Pixel") in p.inner_text(".visits-verdict"); p.close()
+    p = save("before"); assert "private window" in p.inner_text(".visits-note"); p.close()
+    ctx.clear_cookies(); page.reload(); page.click("text=Accept all"); page.reload(); page.wait_for_timeout(400); p = save("accept")
+    assert "1: Meta (Facebook) Pixel" in p.inner_text(".visits-table")
+    with p.expect_download() as d:
+        p.click("#save")
+    report = json.loads(Path(d.value.path()).read_text())
+    assert report["comparison"]["status"] == ("clear" if honest else "sludge") and set(report["visits"]) == {"before", "refuse", "accept"} and "=" not in "".join(report["visits"]["accept"]["cookies"])
+    with p.expect_download() as d:
+        p.click("#save-pdf")
+    assert Path(d.value.path()).read_bytes().startswith(b"%PDF")
+    for s in ("light", "dark"):
+        p.emulate_media(color_scheme=s); p.set_viewport_size({"width": 380, "height": 900}); p.screenshot(path=str(tmp_path / f"{s}.png"), full_page=True)
+    p.close(); page.close(); ctx.unroute(f"**/{name}"); sw.evaluate("chrome.storage.local.clear()")

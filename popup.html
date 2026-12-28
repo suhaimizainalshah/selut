@@ -39,13 +39,25 @@
   </section>
   <section class="count" aria-labelledby="count-h">
     <h2 id="count-h">Count the clicks</h2>
-    <p class="hint">Start counting, then make your choice on the page as you normally would. To count both, reload the page between them.</p>
+    <p class="hint">Start counting, then make your choice on the page as you normally would. Only clicks on the banner and its settings count. To count both, reload the page between them.</p>
     <div class="row">
       <button class="btn" data-mode="refuse">Count clicks to refuse</button>
       <button class="btn ghost" data-mode="accept">Count clicks to accept</button>
     </div>
     <div class="bars"></div>
     <button class="link reset" hidden>Clear the counts for this site</button>
+  </section>
+  <section class="count visits" aria-labelledby="visits-h">
+    <h2 id="visits-h">Before and after</h2>
+    <p class="hint">Does saying no work? In a new private window, open the site and save the first visit. Refuse, reload, then save the second. Close the private window and do the same for accepting.</p>
+    <div class="row">
+      <button class="btn ghost" data-stage="before">Save: before choosing</button>
+      <button class="btn ghost" data-stage="refuse">Save: after refusing</button>
+      <button class="btn ghost" data-stage="accept">Save: after accepting</button>
+    </div>
+    <p class="visits-note" role="status"></p>
+    <div class="visits-result"></div>
+    <button class="link visits-clear" hidden>Clear the saved visits for this site</button>
   </section>
   <details class="about">
     <summary>What is sludge?</summary>

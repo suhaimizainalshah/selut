@@ -39,11 +39,12 @@ function run() {
           .then(function (t) { analysis.tcf = !!(t[0] && t[0].result); return analysis; }, function () { return analysis; });
       })
       .then(function (analysis) {
-        return chrome.storage.local.get(['results', 'region']).then(function (r) {
+        return chrome.storage.local.get(['results', 'region', 'visits']).then(function (r) {
           var clicks = (r.results || {})[analysis.host] || null;
           /* the region: the person's own choice if made, otherwise a guess from the time zone (worked out on this device) */
           var region = r.region && SELUT_REGIONS[r.region] ? { code: r.region, chosen: true } : { code: selutGuessRegion(), chosen: false };
-          current = { analysis: analysis, clicks: clicks, tab: tab, region: region, result: selutScore(analysis, clicks) };
+          current = { analysis: analysis, clicks: clicks, tab: tab, region: region, visits: (r.visits || {})[analysis.host] || {},
+                      result: selutScore(analysis, clicks && { refuse: selutFresh(clicks.refuse) && clicks.refuse, accept: selutFresh(clicks.accept) && clicks.accept }) };
           render();
         });
       })
@@ -92,6 +93,9 @@ function render() {
     renderRules();
   });
   renderRules();
+  renderVisits();
+  document.querySelectorAll('[data-stage]').forEach(function (b) { b.addEventListener('click', function () { saveVisit(b.dataset.stage); }); });
+  $('.visits-clear').addEventListener('click', function () { setVisits(null); });
   document.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { startCount(b.dataset.mode); }); });
   var reset = $('.reset');
   if (reset) reset.addEventListener('click', clearCounts);
@@ -125,8 +129,34 @@ function renderBars(box, reset) {
     fill.style.width = v ? Math.max(6, 100 * v.clicks / max) + '%' : '0';
     box.appendChild(el('div', { class: 'bar' }, [el('span', { text: m[1] }), el('span', { class: 'track' }, [fill]),
       el('span', { text: v ? v.clicks + (v.clicks === 1 ? ' click' : ' clicks') + ', ' + v.seconds + ' s' : 'not counted' })]));
+    if (v && !selutFresh(v)) box.appendChild(el('p', { class: 'hint', text: 'Counted on ' + String(v.at).slice(0, 10) + ', more than ' + SELUT_CLICK_DAYS + ' days ago, so it is not used in the score. Count again to update it.' }));
   });
   reset.hidden = false;
+}
+
+/* Before and after: three visits to the same site, saved by the person on this device, then compared. */
+function renderVisits(note) {
+  var v = current.visits, any = SELUT_STAGES.some(function (s) { return v[s[0]]; }), result = selutCompare(v);
+  document.querySelectorAll('[data-stage]').forEach(function (b) { b.classList.toggle('saved', !!v[b.dataset.stage]); });
+  $('.visits-note').textContent = note || ''; $('.visits-clear').hidden = !any;
+  var box = $('.visits-result'); box.replaceChildren(); if (!any) return;
+  box.appendChild(el('p', { class: 'visits-verdict st-' + result.status }, [el('span', { class: 'badge', 'aria-hidden': 'true', text: ICON[result.status] }), el('span', { text: result.text })]));
+  function row(name, pick) { return el('tr', {}, [el('th', { scope: 'row', text: name })].concat(SELUT_STAGES.map(function (s) { return el('td', { text: v[s[0]] ? pick(v[s[0]]) : 'not saved' }); }))); }
+  function list(key) { return function (x) { return x[key].length ? x[key].length + ': ' + x[key].slice(0, 6).join(', ') + (x[key].length > 6 ? ' and more' : '') : 'none seen'; }; }
+  box.appendChild(el('div', { class: 'visits-table', tabindex: '0', role: 'region', 'aria-label': 'The visits compared' }, [el('table', {}, [
+    el('thead', {}, [el('tr', {}, [el('td', {})].concat(SELUT_STAGES.map(function (s) { return el('th', { scope: 'col', text: s[1] }); })))]),
+    el('tbody', {}, [row('Trackers', list('trackers')), row('Cookies', list('cookies')), row('Site storage', list('storage')), row('Saved', function (x) { return x.at.slice(0, 16).replace('T', ' ') + ' UTC'; })])])]));
+}
+function setVisits(visits, note) {
+  return chrome.storage.local.get('visits').then(function (r) {
+    var all = r.visits || {}; if (visits) all[current.analysis.host] = visits; else delete all[current.analysis.host];
+    return chrome.storage.local.set({ visits: all });
+  }).then(function () { current.visits = visits || {}; renderVisits(note); });
+}
+function saveVisit(stage) {
+  var problem = selutVisitProblem(stage, current.analysis, current.visits); if (problem) return renderVisits(problem);
+  var next = Object.assign({}, current.visits); next[stage] = selutVisit(current.analysis);
+  setVisits(next, stage === 'before' ? 'Saved. Now refuse on the page, reload it, open Selut again and save “After refusing”.' : 'Saved. For the next visit, close every private window and open a new one, so it starts clean.');
 }
 
 function startCount(mode) {
@@ -154,6 +184,10 @@ function summaryText() {
     lines.push('', 'Rules for visitors in ' + current.rules.region.name + ' (general guidance, not legal advice):');
     current.rules.items.forEach(function (i) { lines.push('- ' + i.text); });
   }
+  if (Object.keys(current.visits).length) {
+    lines.push('', 'Before and after: ' + selutCompare(current.visits).text);
+    SELUT_STAGES.forEach(function (s) { var v = current.visits[s[0]]; if (v) lines.push('- ' + s[1] + ' (' + v.at.slice(0, 16).replace('T', ' ') + ' UTC): trackers ' + (v.trackers.join(', ') || 'none seen') + '; ' + v.cookies.length + ' cookies; ' + v.storage.length + ' storage entries'); });
+  }
   lines.push('', 'Checked with Selut, on the device; results are a snapshot, and banners can differ by country and over time.');
   return lines.join('\n');
 }
@@ -161,6 +195,7 @@ function summaryText() {
 /* The report, in the shape both downloads share: JSON for machines, PDF for people. */
 function reportObject() {
   return { tool: 'Selut', version: chrome.runtime.getManifest().version, result: current.result, analysis: current.analysis, clicks: current.clicks,
+           visits: current.visits, comparison: selutCompare(current.visits),
            region: current.region, visit: current.result.visit,
            rules: current.rules ? { region: current.rules.region.name, checked: current.rules.region.checked, summary: current.rules.region.summary, items: current.rules.items } : null };
 }

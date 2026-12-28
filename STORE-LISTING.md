@@ -1,12 +1,12 @@
 # Chrome Web Store listing: Selut
 
 Everything the Chrome Web Store developer dashboard asks for, in the order it asks. Copy each answer into its field.
-The upload package is `dist/selut-0.2.1-chrome-web-store.zip`; the images are in `store-assets/`.
+The upload package is `dist/selut-0.4.1-chrome-web-store.zip`; the images are in `store-assets/`.
 
 ---
 
 ## Package
-**Upload:** `dist/selut-0.2.1-chrome-web-store.zip` (the manifest is at the top level of the zip, as the store requires).
+**Upload:** `dist/selut-0.4.1-chrome-web-store.zip` (the manifest is at the top level of the zip, as the store requires).
 
 ---
 
@@ -103,7 +103,7 @@ Used to run Selut’s checking code in the current tab after the user clicks the
 
 **storage**
 ```
-Used to keep, on the user’s own device only, the click counts the user records for each website and the user’s chosen region. Nothing stored is ever sent anywhere, and the user can clear the counts from the popup.
+Used to keep, on the user’s own device only, the click counts the user records and the visits the user saves for each website (names of trackers, cookies and storage entries, never values), and the user’s chosen region. Nothing stored is ever sent anywhere, and the user can clear them from the popup.
 ```
 
 **Host permissions**

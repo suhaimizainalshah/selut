@@ -4,7 +4,7 @@
    What it checks:
    1. The consent banner: is there one, and which consent provider made it?
    2. Its first screen: is there a button to refuse, and is it as prominent as the button to accept?
-   3. What loaded before you chose: well-known tracking services, and tracking cookies (names only, never values).
+   3. What loaded before you chose: well-known tracking services the browser asked for, and tracking cookies (names only, never values).
    4. Whether you may already have answered this site before (then the results reflect your earlier choice). */
 
 /* Consent providers, recognised by the page elements they create. [selector, provider name] */
@@ -132,6 +132,60 @@ function selutLook(el) {
   return { area: Math.round(r.width * r.height), filled: !transparent, colour: transparent ? '' : bg };
 }
 
+/* Any CSS colour as [red, green, blue, opacity], read from one painted pixel so every notation works. */
+var selutPixel = null;
+function selutColour(css) {
+  selutPixel = selutPixel || Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  selutPixel.clearRect(0, 0, 1, 1); selutPixel.fillStyle = 'rgba(0,0,0,0)'; selutPixel.fillStyle = css; selutPixel.fillRect(0, 0, 1, 1);
+  var d = selutPixel.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255];
+}
+function selutParent(n) { return n.assignedSlot || n.parentElement || (n.getRootNode && n.getRootNode().host) || null; }
+function selutInside(n, outer) { for (; n; n = selutParent(n)) if (n === outer) return true; return false; }
+
+/* How easily a button's words can be read against what is behind them: 1 (invisible) to 21 (black on white). This is the
+   contrast ratio in the W3C's accessibility guidelines. null when it cannot be measured, such as over a picture. */
+function selutContrast(el) {
+  var layers = [], back = [255, 255, 255];
+  for (var n = el; n; n = selutParent(n)) {
+    var s = getComputedStyle(n); if (s.backgroundImage !== 'none') return null;
+    var c = selutColour(s.backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] === 1) break;
+  }
+  function over(top, under) { return [0, 1, 2].map(function (i) { return top[i] * top[3] + under[i] * (1 - top[3]); }); }
+  while (layers.length) back = over(layers.pop(), back);
+  function light(rgb) { var v = rgb.map(function (x) { x /= 255; return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+  var words = el; while (words.children.length === 1 && words.textContent.trim() === words.children[0].textContent.trim()) words = words.children[0];
+  var a = light(over(selutColour(getComputedStyle(words).color), back)), b = light(back);
+  return Math.round(10 * (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) / 10;
+}
+
+/* Can a person see and press this button? Returns { problem: '' or the reason it can't be used, scroll: true if it must be scrolled to }. */
+function selutUsable(el) {
+  var seen = 1, fixed = false, scrolls = false, r = el.getClientRects()[0] || el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.matches('fieldset[disabled] *')) return { problem: 'it is switched off' };
+  if (getComputedStyle(el).pointerEvents === 'none') return { problem: 'it does not respond to clicks' };
+  for (var n = el; n; n = selutParent(n)) {
+    var s = getComputedStyle(n); seen *= parseFloat(s.opacity || '1');
+    if (n !== el && !fixed && n !== document.documentElement && n !== document.body && /auto|scroll/.test(s.overflowY + s.overflowX)) {
+      var b = n.getBoundingClientRect(), left = b.left - n.scrollLeft, top = b.top - n.scrollTop;
+      if ((y > b.bottom || y < b.top || x > b.right || x < b.left) && x >= left && x <= left + n.scrollWidth && y >= top && y <= top + n.scrollHeight) scrolls = true;
+    }
+    if (s.position === 'fixed') fixed = true;
+  }
+  if (seen < 0.3) return { problem: 'it is too faint to see' };
+  if (scrolls) return { problem: '', scroll: true };
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
+    var doc = document.documentElement, px = x + scrollX, py = y + scrollY;
+    return !fixed && px >= 0 && py >= 0 && px <= doc.scrollWidth && py <= doc.scrollHeight ? { problem: '', scroll: true } : { problem: 'it is placed off the screen' };
+  }
+  var root = el.getRootNode(), clear = [0.5, 0.2, 0.8].some(function (f) {
+    var hit = root.elementFromPoint(r.left + r.width * f, y); return !hit || selutInside(hit, el) || selutInside(el, hit);
+  });
+  return { problem: clear ? '' : 'something else covers it' };
+}
+
+/* A link that explains refusing is not a way to refuse. */
+var SELUT_HELP = /^(how|what|why|where|when|learn|read|find out|about|more about|help|cara|bagaimana|kenapa|mengapa|comment|pourquoi|wie|warum|c[óo]mo|por qu[ée]|come|perch[ée]|hoe|waarom|como|por que|jak|dlaczego)(?!\p{L})/iu;
+
 function selutButtons(banner) {
   var found = [], seen = new Set();
   selutRoots(banner).forEach(function (root) {
@@ -141,16 +195,25 @@ function selutButtons(banner) {
       var label = ((el.innerText || el.value || el.getAttribute('aria-label') || '') + '').replace(/\s+/g, ' ').trim().slice(0, 60);
       if (!label) return;
       var kind = SELUT_WORDS.reject.test(label) ? 'reject' : SELUT_WORDS.settings.test(label) ? 'settings' : SELUT_WORDS.accept.test(label) ? 'accept' : 'other';
-      found.push(Object.assign({ label: label, kind: kind }, selutLook(el)));
+      if ((kind === 'reject' || kind === 'accept') && SELUT_HELP.test(label)) kind = 'other';
+      var use = selutUsable(el);
+      found.push(Object.assign({ label: label, kind: kind, problem: use.problem, scroll: !!use.scroll, contrast: selutContrast(el) }, selutLook(el)));
     });
   });
   return found;
 }
 
+/* Trackers the browser asked for (seen), and tracker addresses that are in the page but were not seen loading (waiting), such as a
+   script held back until you agree. Browsers may stop listing files after 250, so from there the list may be incomplete. */
+var SELUT_LIST_LIMIT = 250;
 function selutTrackers() {
-  var urls = [];
-  try { performance.getEntriesByType('resource').forEach(function (e) { urls.push(e.name); }); } catch (e) { /* not available */ }
-  document.querySelectorAll('script[src], iframe[src], img[src]').forEach(function (el) { urls.push(el.src); });
+  var asked = [], written = [], known = true;
+  try { performance.getEntriesByType('resource').forEach(function (e) { asked.push(e.name); }); } catch (e) { known = false; }
+  document.querySelectorAll('script[src], iframe[src], img[src]').forEach(function (el) { written.push(el.src); });
+  var seen = selutMatch(asked), names = seen.map(function (t) { return t.name; });
+  return { seen: seen, waiting: selutMatch(written).filter(function (t) { return names.indexOf(t.name) === -1; }), incomplete: !known || asked.length >= SELUT_LIST_LIMIT, files: asked.length };
+}
+function selutMatch(urls) {
   var found = {}, own = location.hostname.replace(/^www\./, '');
   urls.forEach(function (u) {
     var host = '', path = '';
@@ -188,23 +251,36 @@ function selutLinks() {
   return { privacyNotice: privacy, doNotSell: doNotSell };
 }
 
+function selutNames(read) { try { return Array.from(new Set(read().filter(Boolean))).sort().slice(0, 200); } catch (e) { return []; } }
+
 function selutAnalyse() {
   var b = selutFindBanner(), buttons = b ? selutButtons(b.el) : [];
-  var accept = buttons.filter(function (x) { return x.kind === 'accept'; }).sort(function (a, c) { return c.area - a.area; })[0] || null;
-  var reject = buttons.filter(function (x) { return x.kind === 'reject'; }).sort(function (a, c) { return c.area - a.area; })[0] || null;
-  /* Equal prominence: the refuse button is at least 70% the size of the accept button, and is filled if the accept button is. */
-  var equal = !!(accept && reject && reject.area >= 0.7 * accept.area && (reject.filled || !accept.filled));
+  function biggest(kind, usable) { return buttons.filter(function (x) { return x.kind === kind && (!usable || !x.problem); }).sort(function (a, c) { return c.area - a.area; })[0] || null; }
+  var accept = biggest('accept', true) || biggest('accept'), reject = biggest('reject', true), blocked = reject ? null : biggest('reject');
+  /* Equal prominence: the refuse button is at least 70% the size of the accept button, is filled if the accept button is, can be
+     read (contrast of 3 or more, or no worse than accept) and needs no more scrolling than accept. */
+  var why = [];
+  if (accept && reject) {
+    if (reject.area < 0.7 * accept.area) why.push('it is ' + Math.round(100 * reject.area / accept.area) + '% of the size');
+    if (accept.filled && !reject.filled) why.push('it has no solid background, and accept does');
+    if (reject.contrast !== null && reject.contrast < 3 && (accept.contrast === null || reject.contrast < accept.contrast)) why.push('its words have a contrast of ' + reject.contrast + ' to 1' + (accept.contrast === null ? '' : ', against ' + accept.contrast + ' to 1 for accept'));
+    if (reject.scroll && !accept.scroll) why.push('you must scroll to reach it');
+  }
+  var equal = !!(accept && reject && !why.length), loaded = selutTrackers();
   var cookies = selutCookies();
   /* Unread: there is a banner, but Selut did not recognise its buttons (a protected frame, or a language it does not know).
      Then it cannot say whether refusing is offered, and must not guess. */
   var lang = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
-  var unread = !!b && !reject && (!accept || (!!lang && SELUT_LANGUAGES.indexOf(lang) === -1));
+  var unread = !!b && !reject && !blocked && (!accept || (!!lang && SELUT_LANGUAGES.indexOf(lang) === -1));
   return {
     host: location.hostname, checkedAt: new Date().toISOString(),
-    banner: { found: !!b, unread: unread, provider: b ? b.provider : '', buttons: buttons, accept: accept, reject: reject,
+    banner: { found: !!b, unread: unread, provider: b ? b.provider : '', buttons: buttons, accept: accept, reject: reject, blockedReject: blocked, unequal: why,
               rejectOnFirstScreen: !!reject, equalProminence: equal, settingsOnly: !reject && buttons.some(function (x) { return x.kind === 'settings'; }) },
-    trackers: selutTrackers(), trackingCookies: cookies.tracking, 
+    trackers: loaded.seen, trackersWaiting: loaded.waiting, listIncomplete: loaded.incomplete, filesListed: loaded.files, trackingCookies: cookies.tracking,
     /* A banner still asking means no answer yet, even if its provider has already set a cookie (OneTrust sets one as it opens). */
-    answeredBefore: cookies.consentRecorded && !accept && !reject, links: selutLinks()
+    answeredBefore: cookies.consentRecorded && !accept && !reject, links: selutLinks(),
+    /* For comparing visits: names only, never values. opened tells one page load from another. */
+    names: { cookies: selutNames(function () { return document.cookie.split(';').map(function (c) { return c.split('=')[0].trim(); }); }),
+             storage: selutNames(function () { return Object.keys(localStorage).concat(Object.keys(sessionStorage)); }) }, opened: Math.round(performance.timeOrigin)
   };
 }

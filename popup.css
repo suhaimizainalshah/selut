@@ -111,3 +111,14 @@ main { padding: 0 16px; }
 .small { gap: 14px; }
 .empty { padding: 18px 0; }
 .empty h2 { font-size: 16px; } .empty p { color: var(--muted); }
+
+/* before and after: three visits compared */
+.visits .row { flex-wrap: wrap; }
+.btn.ghost.saved { border-color: var(--water-ink); }
+.visits-note:empty { display: none; }
+.visits-note { margin: 10px 0 0; font-size: 13px; }
+.visits-verdict { display: flex; gap: 8px; align-items: center; margin: 12px 0 8px; font-size: 13px; font-weight: 650; }
+.visits-table { overflow-x: auto; }
+.visits-table table { border-collapse: collapse; font-size: 12px; width: 100%; table-layout: fixed; }
+.visits-table th, .visits-table td { text-align: left; vertical-align: top; padding: 6px 6px 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.visits-table thead th, .visits-table thead td { border-top: 0; }
