@@ -1,6 +1,6 @@
 /* Selut's click counter. Started from the popup: "Count the clicks to refuse" (or to accept).
    While it runs, a small chip in the corner of the page shows the count, so it is always clear that Selut is counting.
-   It counts your clicks on the page, and the seconds, until the consent banner disappears (or you press Done).
+   It counts your clicks on the banner and its settings screens, and the seconds, until the consent banner disappears (or you press Done).
    The result is saved ONLY in your browser (chrome.storage.local), for this site. Nothing is sent anywhere.
    Behavioural note: this is a small "sludge audit" (Cass Sunstein's idea): measuring how much effort a choice takes. */
 
@@ -28,8 +28,19 @@ function selutRecord(mode) {
   document.documentElement.appendChild(holder);
   var n = root.getElementById('n'), t = root.getElementById('t');
 
+  /* Inside the banner, or inside another box about cookies or privacy, such as a settings screen opened from it. */
+  function consentClick(path) {
+    var own = banner.el.getRootNode(), hiddenIn = own.mode === 'closed' ? own.host : null;   // a closed shadow root shows only its host in the path
+    return path.some(function (x) {
+      if (x === banner.el || x === hiddenIn) return true;
+      if (x.nodeType !== 1 || x === document.body || x === document.documentElement) return false;
+      return (/^(dialog|alertdialog)$/.test(x.getAttribute('role') || '') || x.tagName === 'DIALOG' || /fixed|sticky/.test(getComputedStyle(x).position)) && SELUT_TOPIC.test((x.innerText || '').slice(0, 2000));
+    });
+  }
+
   function onClick(e) {
     if (done || e.composedPath().indexOf(holder) !== -1) return;   // clicks on the chip itself are not counted
+    if (banner && !consentClick(e.composedPath())) return;         // nor are clicks elsewhere on the page
     clicks++;
     n.textContent = clicks;
   }
